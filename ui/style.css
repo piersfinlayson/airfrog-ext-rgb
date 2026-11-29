@@ -1,0 +1,7 @@
+input[name=count] { max-width: 80px; }
+.colours { display: grid; gap: 4px; color: var(--muted); font-size: 14px; }
+.colours .row { align-items: flex-start; }
+.pickers { display: flex; flex-wrap: wrap; gap: 8px; }
+.pickers label { gap: 2px; justify-items: center; }
+.pickers input { width: 56px; height: 36px; padding: 2px; }
+form:not([hidden]) + .msg { margin-top: 12px; }

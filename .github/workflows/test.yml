@@ -1,0 +1,97 @@
+# Runs the tests with airfrog-ext and wamrc built from airfrog-v2, and the
+# fake Airfrog and client library from airfrog-site.
+name: Test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # airfrog-v2's ci/install-python.sh installs Python here for wamrc's LLVM build.
+  INSTALL_DIR: /home/runner/espressif
+  WASI_SDK_VERSION: '25.0'
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: airfrog-ext-rgb
+      - uses: actions/checkout@v7
+        with:
+          repository: piersfinlayson/airfrog-v2
+          path: airfrog-v2
+      - uses: actions/checkout@v7
+        with:
+          repository: piersfinlayson/airfrog-site
+          path: airfrog-site
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: airfrog-v2/rust
+
+      - name: Build airfrog-ext
+        working-directory: airfrog-v2/rust
+        run: cargo build --release -p airfrog-ext
+
+      - name: Restore wamrc
+        id: wamrc
+        uses: actions/cache/restore@v6
+        with:
+          path: airfrog-v2/build/wamrc/wamrc
+          key: wamrc-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('airfrog-v2/wamr/**', 'airfrog-v2/ci/build-wamrc.sh', 'airfrog-v2/ci/fetch-wamr.sh') }}
+
+      - name: Build wamrc
+        if: steps.wamrc.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build ccache
+          mkdir -p "${INSTALL_DIR}"
+          airfrog-v2/ci/build-wamrc.sh
+
+      # Saved before the tests run. actions/cache saves only after a job succeeds.
+      - name: Save wamrc
+        if: steps.wamrc.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: airfrog-v2/build/wamrc/wamrc
+          key: ${{ steps.wamrc.outputs.cache-primary-key }}
+
+      - name: Install wasi-sdk
+        run: |
+          curl -sSfL "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${WASI_SDK_VERSION%%.*}/wasi-sdk-${WASI_SDK_VERSION}-x86_64-linux.tar.gz" \
+            | tar -xz -C "${RUNNER_TEMP}"
+          echo "WASI_SDK=${RUNNER_TEMP}/wasi-sdk-${WASI_SDK_VERSION}-x86_64-linux" >> "${GITHUB_ENV}"
+
+      - name: Build the module and the package
+        working-directory: airfrog-ext-rgb
+        env:
+          AIRFROG_WAMRC: ${{ github.workspace }}/airfrog-v2/build/wamrc/wamrc
+        run: |
+          make
+          ../airfrog-v2/rust/target/release/airfrog-ext package
+
+      - name: Build airfrog-site's test files
+        run: airfrog-site/ci/test-deps.sh
+
+      - name: Install Node.js
+        run: airfrog-site/ci/install-node.sh >> "${GITHUB_PATH}"
+
+      - name: Allow Chrome's sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Test the UI in Chrome
+        working-directory: airfrog-ext-rgb
+        env:
+          AIRFROG_EXT: ${{ github.workspace }}/airfrog-v2/rust/target/release/airfrog-ext
+          AIRFROG_WAMRC: ${{ github.workspace }}/airfrog-v2/build/wamrc/wamrc
+        run: |
+          CHROME="$(command -v google-chrome)" node tests/chrome.test.mjs

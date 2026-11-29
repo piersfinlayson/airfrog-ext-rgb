@@ -1,0 +1,3 @@
+build/
+*.afx
+tests/shots/
