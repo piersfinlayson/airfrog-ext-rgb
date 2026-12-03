@@ -300,7 +300,7 @@ try {
         [...document.querySelectorAll('button')].map(b => b.textContent + (b.disabled ? '-' : '+')).join(),
         ${msg}.textContent, ${warning}.hidden]`);
     check(card.join('#') === "RGB#true#LEDs|Current colour|Boot colour#Airfrog's RGB LED plus any additional RGB LEDs"
-        + ' connected to it.|The colours set each time Airfrog starts.#1#numeric#'
+        + ' connected to it. 1 to 64.|The colours set each time Airfrog starts.#1#numeric#'
         + '#ff6000|#0040ff#0#Set+,Set+##true', `the RGB card with one LED, read from the module and GET_RGB (${card.join('#')})`);
     const frameHeight = `document.querySelector('iframe[title="RGB"]').getBoundingClientRect().height`;
     const pageHeight = `Math.ceil(document.documentElement.getBoundingClientRect().height)`;
@@ -339,12 +339,12 @@ try {
     await inFrame(page, click(CURRENT));
     const invalid = await inFrame(page, `${msg}.textContent + '|' + ${msg}.className + '|'
         + document.querySelectorAll('[aria-invalid]').length`);
-    check(invalid === 'Invalid number of LEDs. Use 1 to 64.|msg bad|1', `an invalid number of LEDs is marked (${invalid})`);
+    check(invalid === 'Number of LEDs must be 1 to 64.|msg bad|1', `an invalid number of LEDs is marked (${invalid})`);
     check(await sets(page) === '[]', 'an invalid number of LEDs isn\'t sent');
     await shots(page, 'invalid-leds');
     await inFrame(page, typeCount('0'));
     await inFrame(page, click(BOOT));
-    check(await inFrame(page, `${msg}.textContent`) === 'Invalid number of LEDs. Use 1 to 64.'
+    check(await inFrame(page, `${msg}.textContent`) === 'Number of LEDs must be 1 to 64.'
         && await sets(page) === '[]', '0 LEDs is invalid and isn\'t sent');
     await inFrame(page, typeCount('3'));
 
@@ -371,7 +371,7 @@ try {
     await inFrame(page, click(BOOT));
     await frameUntil(page, `/^Colours not set:/.test(${msg}.textContent)`, 5000);
     check(await inFrame(page, `${msg}.textContent + '|' + ${msg}.className`)
-        === "Colours not set: Airfrog's settings storage is full.|msg bad", 'a set completing with LIMIT');
+        === 'Colours not set: Airfrog settings storage full.|msg bad', 'a set completing with LIMIT');
     await shots(page, 'storage-full');
     await page.eval('mod.status = 0; mod.result = -108');
     await inFrame(page, click(CURRENT));
@@ -432,8 +432,8 @@ try {
 
     // Outside the Airfrog UI
     const alone = await cdp.open(UI);
-    await alone.until(`/Not inside the Airfrog UI\\./.test(document.body.innerText)`, 15000);
-    check(await alone.eval(`document.querySelector('form').hidden`), 'outside the Airfrog UI: Not inside the Airfrog UI., no controls');
+    await alone.until(`/Open this extension from its tab in the Airfrog UI\\./.test(document.body.innerText)`, 15000);
+    check(await alone.eval(`document.querySelector('form').hidden`), 'outside the Airfrog UI: its message, no controls');
     await alone.call('Emulation.setDeviceMetricsOverride', { width: 720, height: 500, deviceScaleFactor: 1, mobile: false });
     await shots(alone, 'outside-airfrog-ui');
 

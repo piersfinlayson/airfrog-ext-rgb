@@ -67,9 +67,11 @@ const bootPickers = h('span', { class: 'pickers' });
 const currentSet = button(RGB.SET, () => set(RgbFlag.CURRENT), { class: 'primary' });
 const bootSet = button(RGB.SET, () => set(RgbFlag.BOOT), { class: 'primary' });
 const msg = message();
+/** The LEDs field. read() adds its tooltip, which has GET_RGB's maximum. */
+const ledsField = field(RGB.LEDS, count);
 const form = h('form', { hidden: true, onsubmit: (e) => e.preventDefault(),
     oninput: () => msg.className === 'msg ok' && msg.say('') },
-    field(RGB.LEDS, count, RGB.LEDS_TIP),
+    ledsField,
     colours(RGB.CURRENT, null, currentPickers, currentSet),
     colours(RGB.BOOT, RGB.BOOT_TIP, bootPickers, bootSet));
 const rgbCard = card(RGB.TITLE, null, form, msg);
@@ -223,6 +225,7 @@ async function read() {
             throw new Error(ERRORS.INVALID_MESSAGE());
         }
         maxCount = state.maxCount;
+        ledsField.firstChild.replaceChildren(RGB.LEDS, tip(RGB.LEDS_TIP(maxCount)));
         current.splice(0, Infinity, ...state.colours.map(toHex));
         boot.splice(0, Infinity, ...state.bootColours.map(toHex));
         count.value = String(leds);
